@@ -113,8 +113,8 @@ function shiftBooks(card,update){
   neighbors.push(item.animate(frames,{duration:motionTime,easing:motionCurve,fill:'both'}))
  })
 }
-function hidePreview(){
- clearTimeout(openTimer);openTimer=null
+function hidePreview(preserveHover=false){
+ if(preserveHover!==true)cancelHover()
  clearTimeout(closeTimer)
  for(const a of [...turns,...neighbors]){a.onfinish=null;a.cancel()}
  turns=[]
@@ -127,7 +127,6 @@ function hidePreview(){
  activeCard=null
 }
 function leavePreview(){
- clearTimeout(openTimer);openTimer=null
  clearTimeout(closeTimer)
  if(activeCard&&!modal.open)closeTimer=setTimeout(closeBook,75)
 }
@@ -210,7 +209,7 @@ function closeBook(){
  if(closing)return
  closing=true
  for(const turn of [...turns,...neighbors])turn.reverse()
- turns[0].onfinish=hidePreview
+ turns[0].onfinish=()=>hidePreview(true)
 }
 function keepOpen(){
  clearTimeout(closeTimer)
@@ -264,36 +263,50 @@ function showPreview(card,r){
  turnPages(spread,coverRect,below)
 }
 const hoverDelay=600
-let ignoreHoverUntil=0
+let pendingCard, lastX, lastY, scrollClosing=false
+const previewBooks=new WeakMap()
+function cancelHover(){
+ clearTimeout(openTimer)
+ openTimer=null
+ pendingCard=null
+}
+// Only actual pointer travel starts a preview. Layout shifts and scrolling
+// can fire pointerenter even when the mouse is completely still.
+document.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'||modal.open||!canHover.matches)return
+ if(lastX===e.clientX&&lastY===e.clientY)return
+ lastX=e.clientX
+ lastY=e.clientY
+ scrollClosing=false
+ const card=e.target.closest('.card')
+ if(card&&card===pendingCard)return
+ cancelHover()
+ if(peek.contains(e.target)||(card&&card===activeCard)){keepOpen();return}
+ if(!card||!previewBooks.has(card))return
+ if(activeCard)closeBook()
+ pendingCard=card
+ openTimer=setTimeout(()=>{
+  cancelHover()
+  const target=document.elementFromPoint(lastX,lastY)
+  if(!modal.open&&card.contains(target))showPreview(card,previewBooks.get(card))
+ },hoverDelay)
+})
 function bindPreview(card,r){
- function consider(e){
-  if(modal.open||!canHover.matches||e.pointerType==='touch'||performance.now()<ignoreHoverUntil)return
-  if(activeCard===card){keepOpen();return}
-  if(activeCard){
-   closeBook()
-   return
-  }
-  clearTimeout(openTimer);openTimer=null
-  openTimer=setTimeout(()=>{
-   openTimer=null
-   if(card.matches(':hover'))showPreview(card,r)
-  },hoverDelay)
+ previewBooks.set(card,r)
+ card.onpointerleave=()=>{
+  if(pendingCard===card)cancelHover()
+  if(activeCard===card)leavePreview()
  }
- card.onpointerenter=consider
- card.onpointermove=e=>{
-  if(!activeCard&&!openTimer)consider(e)
- }
- card.onpointerleave=leavePreview
  card.onfocus=()=>{if(card.matches(':focus-visible'))showPreview(card,r)}
  card.onblur=()=>{if(!modal.open)leavePreview()}
 }
-peek.onpointerenter=keepOpen
+peek.onpointerenter=()=>{if(!scrollClosing)keepOpen()}
 peek.onpointerleave=leavePreview
 peek.onclick=()=>activeCard?.click()
 window.addEventListener('scroll',()=>{
  // Scrolling can move a new cover under a stationary pointer.
- ignoreHoverUntil=performance.now()+150
- clearTimeout(openTimer);openTimer=null
+ scrollClosing=true
+ cancelHover()
  if(activeCard&&!modal.open)closeBook()
 },{passive:true})
 window.addEventListener('resize',hidePreview)
@@ -324,7 +337,7 @@ modal.addEventListener('close',()=>{
  if(activeCard)closeBook()
 })
 function details(r,card){
- clearTimeout(openTimer);openTimer=null
+ cancelHover()
  clearTimeout(closeTimer)
  keepOpen()
  const origin=activeCard===card?peek:card.querySelector('.cover')
