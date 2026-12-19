@@ -9,19 +9,24 @@
 <link rel="stylesheet" href="style.css">
 <header>
  <img src="book.svg" alt=""><div><h1>LitRPG Tier List</h1><p id="stats" aria-live="polite"></p></div>
+ <div class="sources" role="group" aria-label="Rank by">
+  <button data-source="community" aria-pressed="true">Community</button>
+  <button data-source="hardcover" aria-pressed="false">Hardcover</button>
+  <button data-source="goodreads" aria-pressed="false">Goodreads</button>
+ </div>
  <button id="about" class="quiet"><i data-icon="info"></i>Scoring</button>
 </header>
 <nav aria-label="Catalog tools">
  <div class="bar">
  <label class="search"><i data-icon="search"></i><input aria-label="Search series or authors" type="search" placeholder="Search series or authors"><kbd>/</kbd></label>
  <button id="filters" aria-expanded="false" aria-controls="panel"><i data-icon="filter"></i>Filters<span></span></button>
- <label class="select"><span>Group by</span><select id="group" aria-label="Group by"><option>Tier</option><option>Votes</option><option>Title</option><option>Author</option><option>None</option></select></label>
- <label class="select"><i data-icon="sort"></i><select id="sort" aria-label="Sort by"><option>Top score</option><option>Most votes</option><option>Title A–Z</option><option>Author A–Z</option></select></label>
+ <label class="select"><span>Group by</span><select id="group" aria-label="Group by"><option>Tier</option><option value="Votes">Votes</option><option>Title</option><option>Author</option><option>None</option></select></label>
+ <label class="select"><i data-icon="sort"></i><select id="sort" aria-label="Sort by"><option>Top score</option><option value="Most votes">Most votes</option><option>Title A–Z</option><option>Author A–Z</option></select></label>
  <div class="switch"><button id="grid" aria-label="Cover view" aria-pressed="true"><i data-icon="grid"></i></button><button id="list" aria-label="List view" aria-pressed="false"><i data-icon="list"></i></button></div>
  </div>
  <div id="panel" hidden>
  <label>Tier<select id="tier"><option value="">All tiers</option></select></label>
- <label>Votes<select id="votes"><option value="">Any count</option><option value="1">1 or more</option><option value="5">5 or more</option><option value="10">10 or more</option><option value="25">25 or more</option><option value="50">50 or more</option><option value="low">1 to 9</option><option value="zero">No votes</option></select></label>
+ <label><span id="unit">Votes</span><select id="votes"><option value="">Any count</option><option value="1">1 or more</option><option value="5">5 or more</option><option value="10">10 or more</option><option value="25">25 or more</option><option value="50">50 or more</option><option value="low">1 to 9</option><option value="zero">No votes</option></select></label>
  <label>Hardcover genre<select id="genre"><option value="">All genres</option></select></label>
  <label>Format<select id="format"><option value="">All formats</option><option>Audiobook</option></select></label>
  <label>Ranking<select id="mode"><option value="1">Rank all</option><option value="10">10+ to rank</option></select></label>
@@ -32,5 +37,6 @@
 <main></main>
 <footer>Catalog from <a href="https://hardcover.app/">Hardcover</a> · <a href="https://github.com/Jeor/litrpg">GitHub</a> · <a href="#">Back to top ↑</a></footer>
 <dialog><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><article></article></dialog>
-<script src="data.js"></script><script src="previews.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="previews.js"></script><script src="ratings.js"></script><script src="app.js"></script>
 </html>
+
