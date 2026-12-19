@@ -2,20 +2,35 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090d19">
+<meta name="theme-color" content="#111316">
 <title>LitRPG Tier List</title>
 <link rel="icon" href="book.svg">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<header><img src="book.svg" alt=""><div><h1>LitRPG Tier List</h1><span id="stats" aria-live="polite"></span></div>
-<button id="about">Scoring</button></header>
-<nav aria-label="Filter and sort series">
-<label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg><input type="search" aria-label="Search series or authors" placeholder="Search series or authors…"></label>
-<select id="mode" aria-label="Ranking threshold"><option value="10">10+ to rank</option><option value="1">Rank all</option></select>
-<select id="tier" aria-label="Tier"><option value="">All tiers</option></select>
-<select id="sort" aria-label="Sort within tiers"><option value="score">Sort by score</option><option value="votes">Most votes</option><option value="title">Title A–Z</option></select>
+<header>
+ <img src="book.svg" alt=""><div><h1>LitRPG Tier List</h1><p id="stats" aria-live="polite"></p></div>
+ <button id="about" class="quiet"><i data-icon="info"></i>Scoring</button>
+</header>
+<nav aria-label="Catalog tools">
+ <div class="bar">
+ <label class="search"><i data-icon="search"></i><input aria-label="Search series or authors" type="search" placeholder="Search series or authors"><kbd>/</kbd></label>
+ <button id="filters" aria-expanded="false" aria-controls="panel"><i data-icon="filter"></i>Filters<span></span></button>
+ <label class="select"><span>Group by</span><select id="group" aria-label="Group by"><option>Tier</option><option>Votes</option><option>Title</option><option>Author</option><option>None</option></select></label>
+ <label class="select"><i data-icon="sort"></i><select id="sort" aria-label="Sort by"><option>Top score</option><option>Most votes</option><option>Title A–Z</option><option>Author A–Z</option></select></label>
+ <div class="switch"><button id="grid" aria-label="Cover view" aria-pressed="true"><i data-icon="grid"></i></button><button id="list" aria-label="List view" aria-pressed="false"><i data-icon="list"></i></button></div>
+ </div>
+ <div id="panel" hidden>
+ <label>Tier<select id="tier"><option value="">All tiers</option></select></label>
+ <label>Votes<select id="votes"><option value="">Any count</option><option value="1">1 or more</option><option value="5">5 or more</option><option value="10">10 or more</option><option value="25">25 or more</option><option value="50">50 or more</option><option value="low">1 to 9</option><option value="zero">No votes</option></select></label>
+ <label>Hardcover genre<select id="genre"><option value="">All genres</option></select></label>
+ <label>Format<select id="format"><option value="">All formats</option><option>Audiobook</option></select></label>
+ <label>Ranking<select id="mode"><option value="1">Rank all</option><option value="10">10+ to rank</option></select></label>
+ <button id="clear" class="quiet">Reset all</button><button id="done">Done</button>
+ </div>
 </nav>
+<div id="jumps"></div>
 <main></main>
-<footer>Book covers and catalog links from <a href="https://hardcover.app/">Hardcover</a> · <a href="https://github.com/Jeor/litrpg">GitHub</a> · <a href="#">Back to top ↑</a></footer>
-<dialog><form method="dialog"><button aria-label="Close">×</button></form><article></article></dialog>
+<footer>Catalog from <a href="https://hardcover.app/">Hardcover</a> · <a href="https://github.com/Jeor/litrpg">GitHub</a> · <a href="#">Back to top ↑</a></footer>
+<dialog><form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form><article></article></dialog>
 <script src="data.js"></script><script src="app.js"></script>
 </html>
