@@ -115,3 +115,26 @@ strong,.long{min-width:39px;min-height:36px;font-size:24px;border-radius:7px}
 @media(prefers-reduced-motion:reduce){.cover{transition:none}.card:hover .cover{transform:none}}
 @media(max-width:440px){#jumps{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:0}#jumps button{padding:0 5px;flex:none}#jumps:has(button:nth-child(10)){flex-wrap:wrap}}
 @media(max-width:365px){#jumps button{padding:0 4px;font-size:13px}#jumps span{font-size:11px}}
+.peek{position:fixed;z-index:8;cursor:pointer;display:flex;--shift:-16px}
+.peek.right{padding-left:12px}
+.peek.left{padding-right:12px;--shift:16px}
+.peekBody{width:100%;min-height:0;overflow:auto;padding:21px 22px;background:#22262c;border-radius:14px;box-shadow:0 16px 46px #000a,0 4px 12px #0005;animation:slide-in .21s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide-in{from{opacity:0;transform:translateX(var(--shift))}to{opacity:1;transform:translateX(0)}}
+.peekBar{display:flex;align-items:center;justify-content:space-between;color:#d6dce4;font-size:13px;font-weight:540}
+.peekBar b{color:var(--accent);font-weight:750}
+.peek h2{font-size:22px;line-height:1.16;letter-spacing:-.033em;margin:15px 0 5px;overflow-wrap:anywhere}
+.byline{font-size:15px;color:#e4e9f0}
+.edition,.facts,.genres,.breakdown,.credit{font-size:13px;line-height:1.5;color:#bfc7d1;margin-top:8px}
+.edition{font-style:italic}
+.synopsis,article .synopsis{font-size:14px;line-height:1.56;color:#eef1f6;margin:14px 0 0}
+.credit,article .credit{display:block;font-size:12px;margin-top:3px;color:#b4bdca}
+.genres{color:#94e7cf;margin:12px 0}
+.distribution{display:flex;gap:2px;border-radius:3px;overflow:hidden;height:6px;margin-top:18px}
+.breakdown{white-space:pre-wrap;font-size:12px;line-height:1.75}
+article .breakdown{margin-bottom:16px}
+.card.previewing .cover{box-shadow:0 10px 20px #0007,0 0 0 2px var(--c,var(--mint));transform:translateY(-4px)}
+.card.previewing .copy b{color:var(--mint)}
+@media(prefers-reduced-motion:reduce){.peekBody{animation:none}.card.previewing .cover{transform:none}}
+.breakdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 6px;white-space:nowrap}
+.peekBody{overscroll-behavior:contain}
+@media(max-width:370px){.breakdown{grid-template-columns:repeat(3,minmax(0,1fr))}}

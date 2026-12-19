@@ -43,7 +43,103 @@ function cover(el,r,lazy=true){
  img.src=r[4]
  }else frame.textContent=r[0]
 }
+const peek=add(document.body,'div',null,'peek')
+peek.id='preview'
+peek.hidden=true
+peek.setAttribute('role','tooltip')
+let activeCard,openTimer,closeTimer
+const canHover=matchMedia('(any-hover:hover) and (any-pointer:fine)')
+function hidePreview(){
+ clearTimeout(openTimer)
+ clearTimeout(closeTimer)
+ activeCard?.classList.remove('previewing')
+ activeCard?.removeAttribute('aria-describedby')
+ activeCard=null
+ peek.hidden=true
+}
+function leavePreview(){
+ clearTimeout(openTimer)
+ clearTimeout(closeTimer)
+ closeTimer=setTimeout(hidePreview,125)
+}
+function bookInfo(parent,r){
+ const [year,pages,description,distribution,excerpt]=previews[r[0]]
+ const facts=[year,pages>0?pages.toLocaleString('en-US')+' pages':'',r[9]?'Audiobook':''].filter(Boolean)
+ if(facts.length)add(parent,'div',facts.join('  ·  '),'facts')
+ if(description){
+  add(parent,'p',description,'synopsis')
+  if(excerpt)add(parent,'small','From Hardcover','credit')
+ }
+ if(r[8].length)add(parent,'div',r[8].slice(0,3).join(' · '),'genres')
+ if(!r[1])return
+ const track=add(parent,'div',null,'distribution')
+ const ranks=['SS','S','A','B','C','D','E','F']
+ const palette=['#ffdf8c',...colors.slice(0,5),'#ecad85',colors[5]]
+ const labels=[]
+ distribution.forEach((n,i)=>{
+  if(!n)return
+  labels.push(ranks[i]+' × '+n)
+  const piece=add(track,'span')
+  piece.style.flex=n
+  piece.style.background=palette[i]
+ })
+ track.setAttribute('aria-hidden','true')
+ const legend=add(parent,'div',null,'breakdown')
+ for(const label of labels)add(legend,'span',label)
+}
+function showPreview(card,r){
+ hidePreview()
+ if(modal.open||!card.isConnected||innerWidth<750)return
+ const rect=card.querySelector('.cover').getBoundingClientRect()
+ const top=$('nav').getBoundingClientRect().bottom+10
+ const right=innerWidth-rect.right>345||rect.right<innerWidth/2
+ const width=Math.min(345,(right?innerWidth-rect.right:rect.left)-16)
+ if(width<265||innerHeight-top<315||rect.bottom<top||rect.top>innerHeight)return
+ peek.replaceChildren()
+ const box=add(peek,'div',null,'peekBody')
+ box.style.setProperty('--accent',colors[level(r)])
+ const label=levels[level(r)]+(level(r)<6?' tier':'')
+ const bar=add(box,'div',null,'peekBar')
+ add(bar,'b',label)
+ add(bar,'span',r[1]?score(r).toFixed(2)+' · '+count(r[1]):'No votes')
+ add(box,'h2',r[0])
+ if(r[5])add(box,'div',r[5],'byline')
+ if(r[6]&&clean(r[6])!==clean(r[0]))add(box,'div',r[6],'edition')
+ bookInfo(box,r)
+ peek.className='peek '+(right?'right':'left')
+ peek.style.width=width+'px'
+ peek.style.left=(right?rect.right-1:rect.left-width+1)+'px'
+ peek.style.maxHeight=(innerHeight-top-12)+'px'
+ peek.hidden=false
+ const y=rect.top+(rect.height-peek.offsetHeight)/2
+ peek.style.top=Math.max(top,Math.min(innerHeight-peek.offsetHeight-12,y))+'px'
+ activeCard=card
+ card.classList.add('previewing')
+ card.setAttribute('aria-describedby',peek.id)
+}
+function bindPreview(card,r){
+ card.onpointerenter=e=>{
+  if(!canHover.matches||e.pointerType==='touch')return
+  clearTimeout(closeTimer)
+  if(activeCard===card)return
+  hidePreview()
+  openTimer=setTimeout(()=>showPreview(card,r),200)
+ }
+ card.onpointerleave=leavePreview
+ card.onfocus=()=>{if(card.matches(':focus-visible'))showPreview(card,r)}
+ card.onblur=hidePreview
+}
+peek.onpointerenter=()=>clearTimeout(closeTimer)
+peek.onpointerleave=leavePreview
+peek.onclick=()=>activeCard?.click()
+window.addEventListener('scroll',hidePreview,{passive:true})
+window.addEventListener('resize',hidePreview)
+window.addEventListener('blur',hidePreview)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePreview()})
+modal.addEventListener('close',hidePreview)
+
 function details(r){
+ hidePreview()
  const [t,n,s,slug,img,a,book,src,genres]=r
  article.replaceChildren()
  cover(article,r,false)
@@ -52,7 +148,7 @@ function details(r){
  const label=levels[level(r)]+(level(r)<6?' tier':'')
  add(article,'b',label+' · '+count(n)).style.color=colors[level(r)]
  if(n)add(article,'p','Weighted score '+score(r).toFixed(2)+(n<10?' · Provisional':''))
- if(genres.length)add(article,'p',genres.slice(0,4).join(' · '))
+ bookInfo(article,r)
  const link=add(article,'a',slug?'View on Hardcover ↗':'Search Hardcover ↗')
  link.href='https://hardcover.app/'+(slug?'books/'+slug:'search?q='+encodeURIComponent(t))
  link.target='_blank';link.rel='noopener noreferrer'
@@ -65,6 +161,7 @@ function matches(r){
 }
 let compact=false
 function render(){
+ hidePreview()
  const main=$('main'),jumps=$('#jumps'),term=clean(q.value)
  main.replaceChildren();jumps.replaceChildren()
  const rows=books.filter(r=>matches(r)&&terms.get(r).includes(term))
@@ -107,6 +204,7 @@ function render(){
  if(group.selectedIndex!==0)add(meta,'b',levels[level(r)]).style.color=colors[level(r)]
  if(r[1])add(meta,'span',score(r).toFixed(2)+(r[1]<10?'*':''))
  add(meta,'span',count(r[1]))
+ bindPreview(card,r)
  card.onclick=()=>details(r)
  }
  }
@@ -139,6 +237,7 @@ document.addEventListener('keydown',e=>{
 })
 new ResizeObserver(()=>document.documentElement.style.setProperty('--dock',$('nav').offsetHeight+'px')).observe($('nav'))
 $('#about').onclick=()=>{
+ hidePreview()
  article.innerHTML='<h2>How scoring works</h2><p>Each community vote contributes points. SS earns 6, S earns 5, A earns 4, B earns 3, C earns 2 and D earns 1. E subtracts 1 and F subtracts 2.</p><p>The spreadsheet gives every series the equivalent of 10 extra votes at the overall average of 2.183. This reduces the impact of small samples.</p><b>Weighted score thresholds</b><p>S ≥ 3.5 · A ≥ 3 · B ≥ 2.5 · C ≥ 2 · D ≥ 1.5 · F below 1.5</p><p>These bands are specific to this site. Series with 1–9 votes are provisional until they reach 10 votes. Rank all includes them with an asterisk. The spreadsheet’s 10-vote minimum puts them in a separate group. Unrated series have no votes.</p><p>Select a title to see its score and Hardcover link. A text cover indicates missing or unverified artwork.</p>'
  modal.showModal()
 }
