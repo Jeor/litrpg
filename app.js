@@ -129,7 +129,7 @@ function hidePreview(){
 function leavePreview(){
  clearTimeout(openTimer);openTimer=null
  clearTimeout(closeTimer)
- if(!modal.open)closeTimer=setTimeout(closeBook,75)
+ if(activeCard&&!modal.open)closeTimer=setTimeout(closeBook,75)
 }
 function titleDecor(page,r){
  const mark=add(page,'div',null,'silk')
@@ -263,9 +263,11 @@ function showPreview(card,r){
  card.setAttribute('aria-describedby',peek.id)
  turnPages(spread,coverRect,below)
 }
+const hoverDelay=600
+let ignoreHoverUntil=0
 function bindPreview(card,r){
  function consider(e){
-  if(modal.open||!canHover.matches||e.pointerType==='touch')return
+  if(modal.open||!canHover.matches||e.pointerType==='touch'||performance.now()<ignoreHoverUntil)return
   if(activeCard===card){keepOpen();return}
   if(activeCard){
    closeBook()
@@ -275,7 +277,7 @@ function bindPreview(card,r){
   openTimer=setTimeout(()=>{
    openTimer=null
    if(card.matches(':hover'))showPreview(card,r)
-  },190)
+  },hoverDelay)
  }
  card.onpointerenter=consider
  card.onpointermove=e=>{
@@ -288,7 +290,12 @@ function bindPreview(card,r){
 peek.onpointerenter=keepOpen
 peek.onpointerleave=leavePreview
 peek.onclick=()=>activeCard?.click()
-window.addEventListener('scroll',()=>{if(activeCard&&!modal.open)closeBook()},{passive:true})
+window.addEventListener('scroll',()=>{
+ // Scrolling can move a new cover under a stationary pointer.
+ ignoreHoverUntil=performance.now()+150
+ clearTimeout(openTimer);openTimer=null
+ if(activeCard&&!modal.open)closeBook()
+},{passive:true})
 window.addEventListener('resize',hidePreview)
 window.addEventListener('blur',hidePreview)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)closeBook()})
