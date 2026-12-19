@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d19">
+<title>LitRPG Tier List</title>
+<link rel="icon" href="book.svg">
+<link rel="stylesheet" href="style.css">
+<header><img src="book.svg" alt=""><div><h1>LitRPG Tier List</h1><span id="stats" aria-live="polite"></span></div>
+<button id="about">Scoring</button></header>
+<nav aria-label="Filter and sort series">
+<label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg><input type="search" aria-label="Search series or authors" placeholder="Search series or authors…"></label>
+<select id="mode" aria-label="Ranking threshold"><option value="10">10+ to rank</option><option value="1">Rank all</option></select>
+<select id="tier" aria-label="Tier"><option value="">All tiers</option></select>
+<select id="sort" aria-label="Sort within tiers"><option value="score">Sort by score</option><option value="votes">Most votes</option><option value="title">Title A–Z</option></select>
+</nav>
+<main></main>
+<footer>Book covers and catalog links from <a href="https://hardcover.app/">Hardcover</a> · <a href="https://github.com/Jeor/litrpg">GitHub</a> · <a href="#">Back to top ↑</a></footer>
+<dialog><form method="dialog"><button aria-label="Close">×</button></form><article></article></dialog>
+<script src="data.js"></script><script src="app.js"></script>
+</html>
