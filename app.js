@@ -131,32 +131,51 @@ function leavePreview(){
  clearTimeout(closeTimer)
  if(!modal.open)closeTimer=setTimeout(closeBook,75)
 }
+function titleDecor(page,r){
+ const mark=add(page,'div',null,'silk')
+ mark.setAttribute('aria-label',levels[level(r)]+(level(r)<6?' tier':''))
+ if(level(r)<6){
+  add(mark,'b',levels[level(r)])
+  add(mark,'span','Tier')
+ }else{
+  mark.classList.add('plain')
+ }
+ const rule=add(page,'div',null,'printerRule')
+ rule.setAttribute('aria-hidden','true')
+}
 function bookInfo(parent,r){
  const [year,pages,description,distribution,excerpt]=previews[r[0]]
  const facts=[year,pages>0?pages.toLocaleString('en-US')+' pages':'',r[9]?'Audiobook':''].filter(Boolean)
  if(facts.length)add(parent,'div',facts.join('  ·  '),'facts')
  if(description){
-  add(parent,'p',description,'synopsis')
+  add(parent,'p',description.replace(/\.{3,}/g,'…'),'synopsis')
   if(excerpt)add(parent,'small','From Hardcover','credit')
  }
  if(r[8].length)add(parent,'div',r[8].slice(0,3).join(' · '),'genres')
  comparison(parent,r)
  if(!r[1]){add(parent,'div','No community votes yet','voteHeading');return}
- add(parent,'div','Community votes','voteHeading')
+ const heading=add(parent,'div','Community votes','voteHeading')
+ add(heading,'span',r[1].toLocaleString('en-US')+' total')
  const track=add(parent,'div',null,'distribution')
  const ranks=['SS','S','A','B','C','D','E','F']
- const palette=['#ffdf8c',...colors.slice(0,5),'#ecad85',colors[5]]
+ const palette=['#95651a','#e6a333','#d66c55','#8465bb','#4382b1','#318474','#b2683a','#a53165']
  const labels=[]
  distribution.forEach((n,i)=>{
   if(!n)return
-  labels.push(ranks[i]+' × '+n)
+  labels.push([ranks[i],n,palette[i]])
   const piece=add(track,'span')
   piece.style.flex=n
   piece.style.background=palette[i]
  })
  track.setAttribute('aria-hidden','true')
  const legend=add(parent,'div',null,'breakdown')
- for(const label of labels)add(legend,'span',label)
+ for(const [rank,n,color] of labels){
+  const item=add(legend,'span')
+  item.style.setProperty('--ink',color)
+  add(item,'b',rank)
+  item.append(String(n))
+  item.setAttribute('aria-label',rank+' · '+n+(n===1?' vote':' votes'))
+ }
 }
 let turns=[],closing=false
 function turnPages(spread,coverRect,below){
@@ -219,7 +238,7 @@ function showPreview(card,r){
  const box=add(page,'div',null,'pageText')
  const label=levels[level(r)]+(level(r)<6?' tier':'')
  const bar=add(box,'div',null,'peekBar')
- add(bar,'b',label)
+ add(bar,'b',level(r)<6?sources[source].textContent:label)
  add(bar,'span',volume(r)?value(r)+' · '+count(volume(r)):'No matching score')
  bookInfo(box,r)
  const leaf=add(spread,'div',null,'leaf')
@@ -230,6 +249,7 @@ function showPreview(card,r){
  const left=add(hinge,'div',null,'paper titlePage')
  const thumb=art.cloneNode(true)
  left.append(thumb)
+ titleDecor(left,r)
  add(left,'h2',r[0])
  if(r[5])add(left,'div',r[5],'byline')
  if(r[6]&&clean(r[6])!==clean(r[0]))add(left,'div',r[6],'edition')
@@ -309,14 +329,18 @@ function details(r,card){
  modal.setAttribute('aria-labelledby','bookTitle')
  const left=add(article,'div',null,'frontispiece')
  cover(left,r,false)
+ titleDecor(left,r)
  add(left,'h2',t).id='bookTitle'
  if(a)add(left,'div',a,'writer')
- if(book&&clean(book)!==clean(t))add(left,'div',book,'volumeTitle')
+ if(book&&clean(book)!==clean(t)){
+  const edition=book.toLowerCase().startsWith(t.toLowerCase())?book.slice(t.length).replace(/^[ ,:–-]+/,''):book
+  if(edition)add(left,'div',edition,'volumeTitle')
+ }
  if(src)add(left,'small','Cover from '+src)
  const right=add(article,'div',null,'inside')
  const bar=add(right,'div',null,'peekBar')
- add(bar,'b',levels[level(r)]+(level(r)<6?' tier':''))
- add(bar,'span',sources[source].textContent+(volume(r)?' · '+value(r):''))
+ add(bar,'b',level(r)<6?sources[source].textContent+' ranking':levels[level(r)])
+ add(bar,'span',volume(r)?value(r)+' · '+count(volume(r)):sources[source].textContent)
  if(volume(r)&&volume(r)<10)add(right,'small','Provisional · Fewer than 10 '+(source?'ratings':'votes'))
  bookInfo(right,r)
  const links=add(right,'div',null,'bookLinks')
@@ -329,7 +353,7 @@ function details(r,card){
  const gr=rating(r,2)
  if(gr){
   link('Goodreads',gr[2]).title=gr[3]
-  if(clean(gr[3])!==clean(book||t))add(right,'small','Goodreads edition · '+gr[3])
+  if(![clean(t),clean(book)].includes(clean(gr[3].split(' (')[0])))add(right,'small','Goodreads edition · '+gr[3])
  }
  document.documentElement.classList.add('reading')
  modal.showModal()
