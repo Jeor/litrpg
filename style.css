@@ -115,17 +115,6 @@ strong,.long{min-width:39px;min-height:36px;font-size:24px;border-radius:7px}
 @media(prefers-reduced-motion:reduce){.cover{transition:none}.card:hover .cover{transform:none}}
 @media(max-width:440px){#jumps{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:0}#jumps button{padding:0 5px;flex:none}#jumps:has(button:nth-child(10)){flex-wrap:wrap}}
 @media(max-width:365px){#jumps button{padding:0 4px;font-size:13px}#jumps span{font-size:11px}}
-.peek{position:relative;min-width:0;grid-column:span 2;cursor:pointer;--shift:-14px}
-.peek.below{grid-column:-3/-1;--shift:0;align-self:start}
-.compact .peek{margin:0 0 10px 74px;max-width:650px}
-.peek:not(.below):before{content:'';position:absolute;right:100%;width:24px;inset-block:0}
-.peek.below:before{content:'';position:absolute;bottom:100%;height:30px;inset-inline:0}
-.peekBody{width:100%;min-height:0;overflow:auto;padding:16px 18px;background:#22262c;border-radius:14px;box-shadow:0 6px 16px #0003;animation:slide-in .21s cubic-bezier(.2,.8,.2,1)}
-@keyframes slide-in{from{opacity:0;transform:translateX(var(--shift))}to{opacity:1;transform:translateX(0)}}
-.peekBar{display:flex;align-items:center;justify-content:space-between;color:#d6dce4;font-size:13px;font-weight:540}
-.peekBar b{color:var(--accent);font-weight:750}
-.peek h2{font-size:22px;line-height:1.16;letter-spacing:-.033em;margin:15px 0 5px;overflow-wrap:anywhere}
-.byline{font-size:15px;color:#e4e9f0}
 .edition,.facts,.genres,.breakdown,.credit{font-size:13px;line-height:1.5;color:#bfc7d1;margin-top:8px}
 .edition{font-style:italic}
 .synopsis,article .synopsis{font-size:14px;line-height:1.56;color:#eef1f6;margin:14px 0 0}
@@ -136,9 +125,9 @@ strong,.long{min-width:39px;min-height:36px;font-size:24px;border-radius:7px}
 article .breakdown{margin-bottom:16px}
 .card.previewing .cover{box-shadow:0 10px 20px #0007,0 0 0 2px var(--c,var(--mint));transform:translateY(-4px)}
 .card.previewing .copy b{color:var(--mint)}
-@media(prefers-reduced-motion:reduce){.peekBody{animation:none}.card.previewing .cover{transform:none}}
+@media(prefers-reduced-motion:reduce){.card.previewing .cover{transform:none}}
 .breakdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 6px;white-space:nowrap}
-.peekBody{overscroll-behavior:contain}
+
 @media(max-width:370px){.breakdown{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sources{margin-left:auto;display:flex;gap:3px;padding:4px;background:var(--box);border-radius:11px}
 .sources button{border:0;background:none;color:#c2c9d1;height:38px;padding:0 14px;font-size:14px}
@@ -171,10 +160,41 @@ header #about{margin-left:auto}
 @media(min-width:741px) and (max-width:1000px){.long{font-size:13px}}
 
 .shelf{overflow-anchor:none}
-.peek .voteHeading,.peek .distribution,.peek .breakdown{display:none}
-.peek .comparison{border-bottom:0;margin-top:10px;padding-bottom:0}
-.peek h2{font-size:19px;margin:10px 0 4px}
-.peek .synopsis{margin-top:10px}
-.peek .genres{margin:8px 0}
-.peek .edition{font-size:12px}
 @media(min-width:1200px){.shelf.featured{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* A stationary hit area keeps the book open while its cover turns. */
+.peek{position:relative;grid-column:span 2;min-width:0;cursor:pointer;z-index:1;margin-left:var(--extension);align-self:start}
+.card.opened{opacity:0}
+.peek.below{grid-column:-4/-1;margin-left:0}
+.peek.below:before{content:'';position:absolute;bottom:100%;height:32px;inset-inline:0}
+.compact .peek{margin:0 0 12px 70px;max-width:640px}
+.spread{position:relative;display:grid;grid-template-columns:1fr 1fr;min-height:var(--page-height);perspective:1550px;perspective-origin:50% 46%;transform-origin:center top;pointer-events:none;color:#302d28}
+.readingPage,.binding,.leaf{grid-area:1/2;min-width:0;transform-origin:left center}
+.paper,.jacket,.leaf{border-radius:2px 9px 9px 2px}
+.paper{background:#fcf8ec;border:1px solid #cbbfa6;box-shadow:2px 2px #b8ac92,3px 3px #e6dcc2,4px 5px #756a58,5px 7px #443f34,3px 12px 16px #0005}
+.readingPage{display:grid;align-items:center;background:linear-gradient(90deg,#bfaf95 0,#e8dec8 3%,#f9f4e6 10%,#fdf9ef 87%,#f1e9d6);padding:20px 20px 20px 25px}
+.binding{position:relative;transform-style:preserve-3d;transform:rotateY(-180deg)}
+.jacket,.titlePage{position:absolute;inset:0;backface-visibility:hidden}
+.jacket{background:#2a302f;box-shadow:2px 4px 10px #0006;transform:translateZ(1px)}
+.jacket .cover{height:100%;border-radius:inherit}
+.jacket:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0005,transparent 3%,#fff3 5%,#0003 6%,transparent 9%)}
+.titlePage{transform:rotateY(180deg);border-radius:9px 2px 2px 9px;background:linear-gradient(90deg,#f2ead9,#fcf8ee 12%,#faf5e9 88%,#e5dbc6 97%,#b6a88e);box-shadow:-2px 2px #b8ac92,-3px 3px #e6dcc2,-4px 5px #756a58,-5px 7px #443f34,-3px 12px 16px #0005;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px 22px;overflow-wrap:anywhere}
+.leaf{background:linear-gradient(90deg,#d1c4ab,#fcf8ef 28%,#f2ead9 95%,#ddd2bd);opacity:0;box-shadow:3px 4px 12px #39291530}
+.titlePage .cover{flex:0 1 58%;width:auto;height:55%;max-width:80%;min-height:0;border-radius:3px;box-shadow:0 3px 9px #38290e38}
+.titlePage .cover:not(:has(img)){display:none}
+.titlePage h2{font:700 21px/1.12 Georgia,serif;margin:15px 0 6px;text-wrap:balance}
+.titlePage .byline,.titlePage .edition,.peek .facts,.peek .credit{color:#625c50;font-size:13px;line-height:1.35}
+.titlePage .edition{font-size:12px;margin-top:5px}
+.peekBar{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:#484237;padding-bottom:9px;border-bottom:1px solid #d6cab0}
+.peekBar b,.peek .genres,.peek .comparison .chosen b{color:#15634d}
+.peek .synopsis{font:16px/1.4 Georgia,serif;color:#28251f;margin-top:12px}
+.peek .credit{font-size:11px}
+.peek .genres{margin:10px 0 0;font-size:12px}
+.peek .comparison{border-color:#d6cab0;border-bottom:none;margin-top:12px;padding-bottom:0}
+.peek .comparison div>:last-child{color:#625c50}
+.peek .comparison div{padding:3px 0}
+@media(max-width:1000px){.readingPage{padding:14px 12px 14px 19px}.peek .comparison div{grid-template-columns:1fr auto}.peek .comparison div>:last-child{display:none}}
+.titlePage .byline,.titlePage .edition{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none}
+.titlePage h2{flex:none}
+.titlePage .cover img{object-fit:contain}
+.titlePage .cover{background:transparent;box-shadow:none;filter:drop-shadow(0 3px 4px #38290e36)}
+@media(prefers-reduced-motion:reduce){.card:hover .cover,.card.previewing .cover{transform:none}}

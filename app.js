@@ -96,7 +96,10 @@ function shiftBooks(card,update){
 function hidePreview(){
  clearTimeout(openTimer);openTimer=null
  clearTimeout(closeTimer)
- activeCard?.classList.remove('previewing')
+ for(const a of turns){a.onfinish=null;a.cancel()}
+ turns=[]
+ closing=false
+ activeCard?.classList.remove('previewing','opened')
  activeCard?.removeAttribute('aria-describedby')
  shiftBooks(activeCard,()=>{peek.hidden=true;peek.remove()})
  activeCard=null
@@ -104,7 +107,7 @@ function hidePreview(){
 function leavePreview(){
  clearTimeout(openTimer);openTimer=null
  clearTimeout(closeTimer)
- closeTimer=setTimeout(hidePreview,125)
+ closeTimer=setTimeout(closeBook,95)
 }
 function bookInfo(parent,r){
  const [year,pages,description,distribution,excerpt]=previews[r[0]]
@@ -133,38 +136,95 @@ function bookInfo(parent,r){
  const legend=add(parent,'div',null,'breakdown')
  for(const label of labels)add(legend,'span',label)
 }
+let turns=[],closing=false
+function turnPages(spread,coverRect,below){
+ if(reduce.matches)return
+ const area=spread.getBoundingClientRect()
+ const size=below ? .8 : coverRect.width*2/area.width
+ const dx=below?-area.width*.20:coverRect.left-area.left-area.width/2
+ const height=below ? .8 : coverRect.height/area.height
+ const opts={duration:580,easing:'cubic-bezier(.3,.05,.18,1)',fill:'both'}
+ const move=spread.animate([
+  {transform:'translateX('+dx+'px) scale('+size+','+height+')',opacity:below?0:1},
+  {opacity:1,offset:.26},
+  {transform:'none',opacity:1}
+ ],opts)
+ const hinge=spread.querySelector('.binding').animate([
+  {transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}
+ ],opts)
+ const leaf=spread.querySelector('.leaf').animate([
+  {transform:'rotateY(0deg)',opacity:1,offset:0},
+  {transform:'rotateY(-9deg)',opacity:1,offset:.19},
+  {transform:'rotateY(-129deg)',opacity:1,offset:.73},
+  {transform:'rotateY(-179deg)',opacity:0,offset:1}
+ ],opts)
+ const text=spread.querySelector('.pageText').animate([
+  {opacity:0},{opacity:0,offset:.44},{opacity:1,offset:.9},{opacity:1}
+ ],opts)
+ turns=[move,hinge,leaf,text]
+}
+function closeBook(){
+ if(!turns.length||reduce.matches){hidePreview();return}
+ if(closing)return
+ closing=true
+ for(const turn of turns)turn.playbackRate=-1.85
+ for(const turn of turns)turn.play()
+ turns[0].onfinish=hidePreview
+}
+function keepOpen(){
+ clearTimeout(closeTimer)
+ if(!closing)return
+ closing=false
+ turns[0].onfinish=null
+ for(const turn of turns){turn.playbackRate=1;turn.play()}
+}
 function showPreview(card,r){
  hidePreview()
  if(modal.open||!card.isConnected||innerWidth<750)return
  const shelf=card.parentElement
  const rect=card.getBoundingClientRect()
+ const art=card.querySelector('.cover')
+ const coverRect=art.getBoundingClientRect()
  const gap=parseFloat(getComputedStyle(shelf).columnGap)
  const space=shelf.getBoundingClientRect().right-rect.right
  const below=compact||space+2<2*(rect.width+gap)
  peek.replaceChildren()
- const box=add(peek,'div',null,'peekBody')
- box.style.setProperty('--accent',colors[level(r)])
+ peek.className=below?'peek below':'peek'
+ peek.style.setProperty('--extension',-(rect.width+gap)+'px')
+ peek.style.setProperty('--page-height',Math.max(310,Math.round(coverRect.height))+'px')
+ const spread=add(peek,'div',null,'spread')
+ const page=add(spread,'div',null,'paper readingPage')
+ const box=add(page,'div',null,'pageText')
  const label=levels[level(r)]+(level(r)<6?' tier':'')
  const bar=add(box,'div',null,'peekBar')
  add(bar,'b',label)
  add(bar,'span',volume(r)?value(r)+' · '+count(volume(r)):'No matching score')
- add(box,'h2',r[0])
- if(r[5])add(box,'div',r[5],'byline')
- if(r[6]&&clean(r[6])!==clean(r[0]))add(box,'div',r[6],'edition')
  bookInfo(box,r)
- peek.className=below?'peek below':'peek'
+ const leaf=add(spread,'div',null,'leaf')
+ leaf.setAttribute('aria-hidden','true')
+ const hinge=add(spread,'div',null,'binding')
+ const front=add(hinge,'div',null,'jacket')
+ front.append(art.cloneNode(true))
+ const left=add(hinge,'div',null,'paper titlePage')
+ const thumb=art.cloneNode(true)
+ left.append(thumb)
+ add(left,'h2',r[0])
+ if(r[5])add(left,'div',r[5],'byline')
+ if(r[6]&&clean(r[6])!==clean(r[0]))add(left,'div',r[6],'edition')
  shiftBooks(card,()=>{
   card.after(peek)
   peek.hidden=false
  })
  activeCard=card
  card.classList.add('previewing')
+ card.classList.toggle('opened',!below)
  card.setAttribute('aria-describedby',peek.id)
+ turnPages(spread,coverRect,below)
 }
 function bindPreview(card,r){
  function consider(e){
   if(!canHover.matches||e.pointerType==='touch')return
-  if(activeCard===card){clearTimeout(closeTimer);return}
+  if(activeCard===card){keepOpen();return}
   if(activeCard){
    hidePreview()
    return
@@ -183,7 +243,7 @@ function bindPreview(card,r){
  card.onfocus=()=>{if(card.matches(':focus-visible'))showPreview(card,r)}
  card.onblur=hidePreview
 }
-peek.onpointerenter=()=>clearTimeout(closeTimer)
+peek.onpointerenter=keepOpen
 peek.onpointerleave=leavePreview
 peek.onclick=()=>activeCard?.click()
 window.addEventListener('scroll',()=>{if(activeCard)hidePreview()},{passive:true})
