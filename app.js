@@ -22,14 +22,28 @@ const community=([t,n,s])=>!n?0:n>=10?s:(s*n+21.82963496)/(n+10)
 const score=r=>source?(rating(r)?.[0]||0):community(r)
 const value=r=>(source?'★ ':'')+score(r).toFixed(2)+(volume(r)<10?'*':'')
 const level=r=>!volume(r)?7:volume(r)<+mode.value?6:(source?[4.5,4.25,4,3.75,3.5,0]:[3.5,3,2.5,2,1.5,0]).findIndex(x=>score(r)>=x)
+const communityBands=[6,3.5,3,2.5,2,1.5,-2]
+const starBands=[5,4.5,4.25,4,3.75,3.5,0]
+function strength(r){
+ const index=level(r)
+ if(index===7)return 0
+ const bounds=source?starBands:communityBands
+ const bottom=index===6?bounds[6]:bounds[index+1]
+ const top=index===6?bounds[0]:bounds[index]
+ const fraction=Math.min(1,Math.max(0,(score(r)-bottom)/(top-bottom)))
+ return fraction+.30*Math.log2(1+volume(r))
+}
+function weighted(a,b){
+ return level(a)-level(b)||strength(b)-strength(a)||score(b)-score(a)||volume(b)-volume(a)
+}
+
 function comparison(parent,r){
  const wrap=add(parent,'div',null,'comparison')
  for(let i=0;i<3;i++){
-  const [avg,n,url]=i?(rating(r,i)||[]):[community(r),r[1]]
+  const [avg,n]=i?(rating(r,i)||[]):[community(r),r[1]]
   const row=add(wrap,'div',null,i===source?'chosen':'')
-  const href=i===1&&r[3]?'https://hardcover.app/books/'+r[3]:url
-  const name=add(row,href&&parent===article?'a':'span',sources[i].textContent)
-  if(name.tagName==='A'){name.href=href;name.target='_blank';name.rel='noreferrer'}
+  add(row,'span',sources[i].textContent)
+
   add(row,'b',n?(i?'★ ':'')+avg.toFixed(2):'—')
   add(row,'span',n?n.toLocaleString('en-US')+(i?' rating':' vote')+(n===1?'':'s'):'Unavailable')
  }
@@ -69,45 +83,53 @@ peek.setAttribute('role','tooltip')
 let activeCard,openTimer,closeTimer
 const canHover=matchMedia('(any-hover:hover) and (any-pointer:fine)')
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const motionTime=540
+const motionCurve='cubic-bezier(.38,0,.26,1)'
+let neighbors=[]
 function shiftBooks(card,update){
- if(reduce.matches||!card||!card.isConnected){update();return}
+ if(reduce.matches){update();return}
  const positions=[]
- let next=card.nextElementSibling
- while(next&&positions.length<45){
-  if(next!==peek){
-   const rect=next.getBoundingClientRect()
-   if(rect.top>innerHeight+500)break
-   positions.push([next,rect])
-  }
-  next=next.nextElementSibling
+ const remember=el=>{
+  const rect=el.getBoundingClientRect()
+  if(rect.top>innerHeight+500)return false
+  positions.push([el,rect])
+  return true
  }
+ let next=card.nextElementSibling
+ while(next&&positions.length<45&&remember(next))next=next.nextElementSibling
+ next=card.closest('section').nextElementSibling
+ while(next&&remember(next))next=next.nextElementSibling
  update()
- for(const [item] of positions)item.getAnimations().forEach(a=>a.cancel())
  const after=positions.map(([el])=>el.getBoundingClientRect())
  positions.forEach(([item,before],i)=>{
   const dx=before.left-after[i].left,dy=before.top-after[i].top
   if(!dx&&!dy)return
-  const frames=Math.abs(dy)>before.height*.65
-   ?[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}]
-   :[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}]
-  item.animate(frames,{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})
+  const translate='translate('+dx+'px,'+dy+'px)'
+  const wraps=dx&&Math.abs(dy)>before.height*.65
+  const frames=wraps?
+   [{transform:translate,opacity:1},{transform:translate,opacity:0,offset:.24},
+    {transform:'translateY(9px)',opacity:0,offset:.48},{transform:'none',opacity:1}]:
+   [{transform:translate},{transform:'none',offset:.74},{transform:'none'}]
+  neighbors.push(item.animate(frames,{duration:motionTime,easing:motionCurve,fill:'both'}))
  })
 }
 function hidePreview(){
  clearTimeout(openTimer);openTimer=null
  clearTimeout(closeTimer)
- for(const a of turns){a.onfinish=null;a.cancel()}
+ for(const a of [...turns,...neighbors]){a.onfinish=null;a.cancel()}
  turns=[]
+ neighbors=[]
  closing=false
  activeCard?.classList.remove('previewing','opened')
  activeCard?.removeAttribute('aria-describedby')
- shiftBooks(activeCard,()=>{peek.hidden=true;peek.remove()})
+ peek.hidden=true
+ peek.remove()
  activeCard=null
 }
 function leavePreview(){
  clearTimeout(openTimer);openTimer=null
  clearTimeout(closeTimer)
- closeTimer=setTimeout(closeBook,95)
+ if(!modal.open)closeTimer=setTimeout(closeBook,75)
 }
 function bookInfo(parent,r){
  const [year,pages,description,distribution,excerpt]=previews[r[0]]
@@ -119,7 +141,7 @@ function bookInfo(parent,r){
  }
  if(r[8].length)add(parent,'div',r[8].slice(0,3).join(' · '),'genres')
  comparison(parent,r)
- if(!r[1]||parent!==article)return
+ if(!r[1]){add(parent,'div','No community votes yet','voteHeading');return}
  add(parent,'div','Community votes','voteHeading')
  const track=add(parent,'div',null,'distribution')
  const ranks=['SS','S','A','B','C','D','E','F']
@@ -143,7 +165,7 @@ function turnPages(spread,coverRect,below){
  const size=below ? .8 : coverRect.width*2/area.width
  const dx=below?-area.width*.20:coverRect.left-area.left-area.width/2
  const height=below ? .8 : coverRect.height/area.height
- const opts={duration:580,easing:'cubic-bezier(.3,.05,.18,1)',fill:'both'}
+ const opts={duration:motionTime,easing:motionCurve,fill:'both'}
  const move=spread.animate([
   {transform:'translateX('+dx+'px) scale('+size+','+height+')',opacity:below?0:1},
   {opacity:1,offset:.26},
@@ -164,11 +186,11 @@ function turnPages(spread,coverRect,below){
  turns=[move,hinge,leaf,text]
 }
 function closeBook(){
+ if(modal.open)return
  if(!turns.length||reduce.matches){hidePreview();return}
  if(closing)return
  closing=true
- for(const turn of turns)turn.playbackRate=-1.85
- for(const turn of turns)turn.play()
+ for(const turn of [...turns,...neighbors])turn.reverse()
  turns[0].onfinish=hidePreview
 }
 function keepOpen(){
@@ -176,7 +198,7 @@ function keepOpen(){
  if(!closing)return
  closing=false
  turns[0].onfinish=null
- for(const turn of turns){turn.playbackRate=1;turn.play()}
+ for(const turn of [...turns,...neighbors])turn.reverse()
 }
 function showPreview(card,r){
  hidePreview()
@@ -223,10 +245,10 @@ function showPreview(card,r){
 }
 function bindPreview(card,r){
  function consider(e){
-  if(!canHover.matches||e.pointerType==='touch')return
+  if(modal.open||!canHover.matches||e.pointerType==='touch')return
   if(activeCard===card){keepOpen();return}
   if(activeCard){
-   hidePreview()
+   closeBook()
    return
   }
   clearTimeout(openTimer);openTimer=null
@@ -241,38 +263,86 @@ function bindPreview(card,r){
  }
  card.onpointerleave=leavePreview
  card.onfocus=()=>{if(card.matches(':focus-visible'))showPreview(card,r)}
- card.onblur=hidePreview
+ card.onblur=()=>{if(!modal.open)leavePreview()}
 }
 peek.onpointerenter=keepOpen
 peek.onpointerleave=leavePreview
 peek.onclick=()=>activeCard?.click()
-window.addEventListener('scroll',()=>{if(activeCard)hidePreview()},{passive:true})
+window.addEventListener('scroll',()=>{if(activeCard&&!modal.open)closeBook()},{passive:true})
 window.addEventListener('resize',hidePreview)
 window.addEventListener('blur',hidePreview)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePreview()})
-modal.addEventListener('close',hidePreview)
-
-function details(r){
- hidePreview()
- const [t,n,s,slug,img,a,book,src,genres]=r
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)closeBook()})
+let zoom,originCard,exiting=false
+const dismissal=modal.querySelector('form')
+function dismiss(){
+ if(!modal.classList.contains('reader')||reduce.matches||!zoom){modal.close();return}
+ if(exiting)return
+ exiting=true
+ modal.classList.add('exiting')
+ zoom.onfinish=()=>modal.close()
+ zoom.reverse()
+}
+dismissal.onsubmit=e=>{e.preventDefault();dismiss()}
+modal.oncancel=e=>{e.preventDefault();dismiss()}
+modal.onclick=e=>{if(e.target===modal)dismiss()}
+modal.addEventListener('close',()=>{
+ zoom?.cancel()
+ zoom=null
+ exiting=false
+ modal.classList.remove('reader','exiting')
+ modal.removeAttribute('aria-labelledby')
+ document.documentElement.classList.remove('reading')
+ originCard?.focus({preventScroll:true})
+ originCard=null
+ if(activeCard)closeBook()
+})
+function details(r,card){
+ clearTimeout(openTimer);openTimer=null
+ clearTimeout(closeTimer)
+ keepOpen()
+ const origin=activeCard===card?peek:card.querySelector('.cover')
+ const rect=origin.getBoundingClientRect()
+ originCard=card
+ const [t,n,s,slug,img,a,book,src]=r
  article.replaceChildren()
- cover(article,r,false)
- add(article,'h2',t)
- if(a)add(article,'p',(book&&book!==t?book+' · ':'')+a)
- const label=levels[level(r)]+(level(r)<6?' tier':'')
- add(article,'b',label+' · '+sources[source].textContent).style.color=colors[level(r)]
- if(volume(r)&&volume(r)<10)add(article,'p','Provisional · Fewer than 10 '+(source?'ratings':'votes'))
- bookInfo(article,r)
+ modal.classList.add('reader')
+ modal.setAttribute('aria-labelledby','bookTitle')
+ const left=add(article,'div',null,'frontispiece')
+ cover(left,r,false)
+ add(left,'h2',t).id='bookTitle'
+ if(a)add(left,'div',a,'writer')
+ if(book&&clean(book)!==clean(t))add(left,'div',book,'volumeTitle')
+ if(src)add(left,'small','Cover from '+src)
+ const right=add(article,'div',null,'inside')
+ const bar=add(right,'div',null,'peekBar')
+ add(bar,'b',levels[level(r)]+(level(r)<6?' tier':''))
+ add(bar,'span',sources[source].textContent+(volume(r)?' · '+value(r):''))
+ if(volume(r)&&volume(r)<10)add(right,'small','Provisional · Fewer than 10 '+(source?'ratings':'votes'))
+ bookInfo(right,r)
+ const links=add(right,'div',null,'bookLinks')
+ function link(text,url){
+  const el=add(links,'a',text+' ↗')
+  el.href=url;el.target='_blank';el.rel='noopener noreferrer'
+  return el
+ }
+ link(slug?'Hardcover':'Search Hardcover',slug?'https://hardcover.app/books/'+slug:'https://hardcover.app/search?q='+encodeURIComponent(t))
  const gr=rating(r,2)
  if(gr){
-  const link=add(article,'a','Goodreads · '+gr[3],'grLink')
-  link.href=gr[2];link.target='_blank';link.rel='noreferrer'
+  link('Goodreads',gr[2]).title=gr[3]
+  if(clean(gr[3])!==clean(book||t))add(right,'small','Goodreads edition · '+gr[3])
  }
- const link=add(article,'a',slug?'View on Hardcover ↗':'Search Hardcover ↗')
- link.href='https://hardcover.app/'+(slug?'books/'+slug:'search?q='+encodeURIComponent(t))
- link.target='_blank';link.rel='noopener noreferrer'
- if(src)add(article,'small','Cover from '+src)
+ document.documentElement.classList.add('reading')
  modal.showModal()
+ modal.scrollTop=0
+ if(reduce.matches)return
+ const end=article.getBoundingClientRect()
+ const x=rect.left+rect.width/2-end.left-end.width/2
+ const y=rect.top+rect.height/2-end.top-end.height/2
+ const scale=Math.max(.24,Math.min(.93,rect.width/end.width))
+ zoom=article.animate([
+  {transform:'translate('+x+'px,'+y+'px) scale('+scale+')',opacity:0},
+  {opacity:1,offset:.32},{transform:'none',opacity:1}
+ ],{duration:420,easing:'cubic-bezier(.32,0,.2,1)',fill:'both'})
 }
 function matches(r){
  const n=volume(r),v=votes.value
@@ -285,7 +355,7 @@ function render(){
  main.replaceChildren();jumps.replaceChildren()
  const rows=books.filter(r=>matches(r)&&terms.get(r).includes(term))
  const byScore=(a,b)=>score(b)-score(a)||volume(b)-volume(a)
- rows.sort([byScore,(a,b)=>volume(b)-volume(a)||byScore(a,b),(a,b)=>title(a).localeCompare(title(b)),(a,b)=>author(a).localeCompare(author(b))][sort.selectedIndex])
+ rows.sort([weighted,(a,b)=>volume(b)-volume(a)||byScore(a,b),(a,b)=>title(a).localeCompare(title(b)),(a,b)=>author(a).localeCompare(author(b)),byScore][sort.selectedIndex])
  const groups=new Map()
  for(const r of rows){const k=key(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
  const order=[levels,buckets][group.selectedIndex]
@@ -325,7 +395,7 @@ function render(){
  if(volume(r))add(meta,'span',value(r))
  add(meta,'span',source&&!volume(r)?'Unavailable':count(volume(r)))
  bindPreview(card,r)
- card.onclick=()=>details(r)
+ card.onclick=()=>details(r,card)
  }
  }
  if(!rows.length){add(main,'h2','No series match these filters.');add(main,'button','Clear search and filters').onclick=reset}
@@ -367,10 +437,10 @@ document.addEventListener('keydown',e=>{
 new ResizeObserver(()=>document.documentElement.style.setProperty('--dock',$('nav').offsetHeight+'px')).observe($('nav'))
 $('#about').onclick=()=>{
  hidePreview()
- article.innerHTML='<h2>How scoring works</h2><b>Hardcover and Goodreads</b><p>These are snapshots of five-star averages for individual books, usually the first in a series. Editions can differ. Higher rating counts break ties. The site assigns tiers at 4.50 for S, 4.25 for A, 4.00 for B, 3.75 for C and 3.50 for D. Lower averages fall in F.</p><p>By default, fewer than 10 ratings puts a book in Provisional. Choose Rank all to include it. An asterisk marks small samples. Unavailable means there is no verified score here.</p><p>Ratings were collected December 18, 2026. Goodreads search results may reflect earlier counts. Select a book to compare sources and open the original listings.</p><b>Community</b><p>Each community vote contributes points. SS earns 6, S earns 5, A earns 4, B earns 3, C earns 2 and D earns 1. E subtracts 1 and F subtracts 2.</p><p>The spreadsheet gives every series the equivalent of 10 extra votes at the overall average of 2.183. This reduces the impact of small samples.</p><b>Weighted score thresholds</b><p>S ≥ 3.5 · A ≥ 3 · B ≥ 2.5 · C ≥ 2 · D ≥ 1.5 · F below 1.5</p><p>These bands are specific to this site. Series with 1–9 votes are provisional until they reach 10 votes. Rank all includes them with an asterisk. The spreadsheet’s 10-vote minimum puts them in a separate group. Unrated series have no votes.</p><p>Select a title to see its score and Hardcover link. A text cover indicates missing or unverified artwork.</p>'
+ article.innerHTML='<h2>How scoring works</h2><b>Weighted order</b><p>Within each tier, the default sort gives up to one point for the score’s position in that tier, plus 0.30 points for every doubling of the vote or rating count plus one. This puts 80 votes ahead of five in the same tier. The extra points only affect order. Choose Top score to sort by the displayed score alone.</p><b>Hardcover and Goodreads</b><p>These are snapshots of five-star averages for individual books, usually the first in a series. Editions can differ. Higher rating counts break ties. The site assigns tiers at 4.50 for S, 4.25 for A, 4.00 for B, 3.75 for C and 3.50 for D. Lower averages fall in F.</p><p>By default, fewer than 10 ratings puts a book in Provisional. Choose Rank all to include it. An asterisk marks small samples. Unavailable means there is no verified score here.</p><p>Ratings were collected December 18, 2026. Goodreads search results may reflect earlier counts. Select a book to compare sources and open the original listings.</p><b>Community</b><p>Each community vote contributes points. SS earns 6, S earns 5, A earns 4, B earns 3, C earns 2 and D earns 1. E subtracts 1 and F subtracts 2.</p><p>The spreadsheet gives every series the equivalent of 10 extra votes at the overall average of 2.183. This reduces the impact of small samples.</p><b>Weighted score thresholds</b><p>S ≥ 3.5 · A ≥ 3 · B ≥ 2.5 · C ≥ 2 · D ≥ 1.5 · F below 1.5</p><p>These bands are specific to this site. Series with 1–9 votes are provisional until they reach 10 votes. Rank all includes them with an asterisk. The spreadsheet’s 10-vote minimum puts them in a separate group. Unrated series have no votes.</p><p>Select a title to see its score and Hardcover link. A text cover indicates missing or unverified artwork.</p>'
  modal.showModal()
 }
-modal.onclick=e=>{if(e.target===modal)modal.close()}
+
 
 
 sources.forEach((btn,i)=>btn.onclick=()=>{
